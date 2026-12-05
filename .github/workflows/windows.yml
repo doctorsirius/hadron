@@ -1,0 +1,30 @@
+name: Compilar y probar Hadron en Windows
+on:
+  push:
+    branches: [feature/cliente-tauri]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: rustup update stable --no-self-update
+      - run: cargo +stable build --release --manifest-path src-tauri/Cargo.toml
+      - run: cargo +stable build --release
+      - run: python -m pip install --only-binary=:all: libtorrent==2.0.11
+      - run: python tests/local_download.py target/release/cliente-torrent.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadron-windows-x64
+          path: target/release/torrent-escritorio.exe
+          if-no-files-found: error
