@@ -2,13 +2,15 @@ name: Compilar y probar Hadron en Windows
 on:
   push:
     branches: [feature/cliente-tauri]
+    tags: ['v*.*.*']
   pull_request:
     branches: [main]
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
 jobs:
   windows:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'feature/cliente-tauri'
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -21,11 +23,19 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP hadron.tar.gz
           Invoke-WebRequest "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/tarball/$env:GITHUB_SHA" -Headers @{Authorization="Bearer $env:GH_TOKEN"} -OutFile $archive
           tar -xzf $archive --strip-components=1
+      - name: Comprobar la versión de escritorio
+        if: github.ref_type == 'tag'
+        run: |
+          $config = Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json
+          $manifest = cargo metadata --format-version 1 --no-deps --manifest-path src-tauri/Cargo.toml | ConvertFrom-Json
+          if ($env:GITHUB_REF_NAME -cne "v$($config.version)" -or $config.version -ne $manifest.packages[0].version) {
+            throw 'La etiqueta y las versiones de Tauri y Cargo deben coincidir.'
+          }
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: rustup update stable --no-self-update
-      - run: cargo +stable build --release --manifest-path src-tauri/Cargo.toml
+      - run: cargo +stable build --release --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo +stable build --release
       - run: python tests/local_download.py target/release/cliente-torrent.exe
       - uses: actions/upload-artifact@v4
@@ -33,3 +43,32 @@ jobs:
           name: hadron-windows-x64
           path: target/release/torrent-escritorio.exe
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hadron-windows-x64
+      - name: Publicar y verificar el ejecutable de Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          file="Hadron-$tag-windows-x64.exe"
+          mv torrent-escritorio.exe "$file"
+          test -s "$file"
+          if ! gh release view "$tag" --json url > /dev/null 2>&1; then
+            gh release create "$tag" "$file" --verify-tag --title "Hadron $tag" \
+              --notes "Descarga y ejecuta $file en Windows x64 con WebView2." --generate-notes
+          fi
+          gh release download "$tag" --pattern "$file" --dir verification
+          cmp "$file" "verification/$file"
+          gh release view "$tag" --json isDraft,assets,url | jq -er --arg file "$file" \
+            'select(.isDraft == false and any(.assets[]; .name == $file and .size > 0)) | .url'

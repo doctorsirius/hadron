@@ -46,9 +46,16 @@ struct Transfer {
     error: Option<String>,
 }
 
+#[derive(Serialize)]
+struct TransferSnapshot {
+    transfers: Vec<Transfer>,
+    download_bytes_per_second: u64,
+    upload_bytes_per_second: u64,
+}
+
 #[tauri::command]
-fn transfers(engine: Engine<'_>) -> Vec<Transfer> {
-    engine.with_torrents(|items| items.map(|(id, torrent)| {
+fn transfers(engine: Engine<'_>) -> TransferSnapshot {
+    let transfers = engine.with_torrents(|items| items.map(|(id, torrent)| {
         let stats = torrent.stats();
         Transfer {
             id,
@@ -60,7 +67,13 @@ fn transfers(engine: Engine<'_>) -> Vec<Transfer> {
             finished: stats.finished,
             error: stats.error,
         }
-    }).collect())
+    }).collect());
+    let session = engine.stats_snapshot();
+    TransferSnapshot {
+        transfers,
+        download_bytes_per_second: session.download_speed.as_bytes(),
+        upload_bytes_per_second: session.upload_speed.as_bytes(),
+    }
 }
 
 #[tauri::command]
