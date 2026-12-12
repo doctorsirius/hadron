@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Hadron</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="toolbar-categories">
+      <button id="toggle-categories" class="icon-button" type="button" aria-expanded="true" aria-controls="categories" aria-label="Categorías" title="Categorías">
+        <svg aria-hidden="true"><use href="icons.svg#icon-back"></use></svg>
+      </button>
+      <span aria-hidden="true">Categorías</span>
+    </div>
+    <div class="toolbar-tools">
+      <div class="toolbar-group" role="group" aria-label="Añadir">
+        <button id="open-add" class="icon-button" type="button" aria-label="Añadir torrent" title="Añadir torrent">
+          <svg aria-hidden="true"><use href="icons.svg#icon-plus"></use></svg>
+        </button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Transferencia seleccionada">
+        <button id="resume-transfer" class="icon-button" type="button" aria-disabled="true" aria-label="Reanudar transferencia" title="Reanudar">
+          <svg aria-hidden="true"><use href="icons.svg#icon-start"></use></svg>
+        </button>
+        <button id="pause-transfer" class="icon-button" type="button" aria-disabled="true" aria-label="Pausar transferencia" title="Pausar">
+          <svg aria-hidden="true"><use href="icons.svg#icon-pause"></use></svg>
+        </button>
+      </div>
+      <label class="search">
+        <span class="sr-only">Buscar transferencias</span>
+        <input id="search" type="search" placeholder="Buscar">
+        <svg aria-hidden="true"><use href="icons.svg#icon-search"></use></svg>
+      </label>
+      <dl class="rates">
+        <div><dt>Descarga</dt><dd><span id="download-rate">—</span><small></small><svg aria-hidden="true"><use href="icons.svg#icon-down"></use></svg></dd></div>
+        <div><dt>Subida</dt><dd><span id="upload-rate">—</span><small></small><svg aria-hidden="true"><use href="icons.svg#icon-up"></use></svg></dd></div>
+      </dl>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="categories">
+      <nav aria-labelledby="filters-heading">
+        <h2 id="filters-heading">Estado</h2>
+        <div class="filters" id="filters">
+          <button type="button" data-filter="all" aria-pressed="true"><span>Todas</span><span class="count"></span></button>
+          <button type="button" data-filter="downloading" aria-pressed="false"><span>En curso</span><span class="count"></span></button>
+          <button type="button" data-filter="seeding" aria-pressed="false"><span>Compartiendo</span><span class="count"></span></button>
+          <button type="button" data-filter="paused" aria-pressed="false"><span>En pausa</span><span class="count"></span></button>
+          <button type="button" data-filter="error" aria-pressed="false"><span>Con error</span><span class="count"></span></button>
+        </div>
+      </nav>
+    </aside>
+
+    <main>
+      <h1 class="sr-only" id="transfers-heading">Transferencias</h1>
+      <div class="table-panel">
+        <table id="transfer-list" aria-labelledby="transfers-heading">
+          <thead>
+            <tr>
+              <th scope="col">Nombre</th>
+              <th scope="col">Tamaño</th>
+              <th scope="col">Porcentaje</th>
+            </tr>
+          </thead>
+        </table>
+        <div id="empty" class="empty">
+          <svg aria-hidden="true"><use href="icons.svg#icon-folder"></use></svg>
+          <p id="empty-title">Cargando transferencias…</p>
+          <p id="empty-hint"></p>
+        </div>
+      </div>
+      <section id="details" class="details" aria-labelledby="details-heading">
+        <h2 id="details-heading">Información</h2>
+        <p id="details-empty" class="details-empty">Selecciona una transferencia para ver sus detalles.</p>
+        <dl id="details-content" hidden>
+          <div><dt>Destino</dt><dd id="details-folder"></dd></div>
+          <div><dt>Descargado</dt><dd id="details-downloaded"></dd></div>
+        </dl>
+        <p id="details-error" class="error" hidden></p>
+      </section>
+    </main>
+  </div>
+
+  <footer class="status-bar">
+    <span id="summary"></span>
+    <span id="message" role="status"></span>
+  </footer>
+
+  <dialog id="add-dialog" aria-labelledby="add-heading">
+    <form id="add-form">
+      <h2 id="add-heading">Añadir torrent</h2>
+      <label class="field-label" for="source">Enlace magnet o archivo .torrent</label>
+      <div class="source-field">
+        <input id="source" placeholder="magnet:?xt=…" spellcheck="false" required autofocus>
+        <button id="pick-file" class="button" type="button">Abrir archivo…</button>
+      </div>
+      <p class="field-label" id="destination-label">Carpeta de destino</p>
+      <button id="pick-folder" class="button destination" aria-describedby="destination-label" type="button">
+        <svg aria-hidden="true"><use href="icons.svg#icon-folder"></use></svg>
+        <span id="destination">Descargas / Torrents</span>
+      </button>
+      <p id="add-message" role="status"></p>
+      <div class="dialog-actions">
+        <button id="cancel-add" class="button" type="button">Cancelar</button>
+        <button id="submit-add" class="button primary" type="submit">Añadir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="transfer-row">
+    <tbody class="transfer">
+      <tr class="transfer-data">
+        <th scope="rowgroup">
+          <button class="transfer-name" type="button" aria-controls="details" aria-pressed="false">
+            <svg aria-hidden="true"><use href="icons.svg#icon-folder"></use></svg>
+            <span></span>
+          </button>
+          <div class="secondary transfer-folder"></div>
+        </th>
+        <td><div class="transfer-size"></div><div class="secondary transfer-downloaded"></div></td>
+        <td><div class="transfer-percent"></div><div class="secondary transfer-status"></div></td>
+      </tr>
+      <tr class="progress-row"><td colspan="3"><progress max="100"></progress></td></tr>
+    </tbody>
+  </template>
+</body>
+</html>
